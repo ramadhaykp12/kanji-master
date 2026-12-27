@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(uuid()) @db.Uuid
+  name               String
+  email              String              @unique
+  password           String?
+  language           String              @default("en")
+  defaultMode        String              @default("random") @map("default_mode")
+  defaultSessionSize Int                 @default(20) @map("default_session_size")
+  createdAt          DateTime            @default(now()) @map("created_at")
+
+  progress           UserKanjiProgress[]
+  studySessions      StudySession[]
+
+  @@map("users")
+}
+
+model Kanji {
+  id              String              @id @default(uuid()) @db.Uuid
+  character       String              @unique
+  jlptLevel       Int                 @map("jlpt_level")
+  meanings        Json                @default("[]")
+  onyomi          Json                @default("[]")
+  kunyomi         Json                @default("[]")
+  strokeCount     Int?                @map("stroke_count")
+  schoolGrade     Int?                @map("school_grade")
+  unicode         String?
+  sourceUpdatedAt DateTime?           @map("source_updated_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  progress        UserKanjiProgress[]
+
+  @@index([jlptLevel])
+  @@map("kanjis")
+}
+
+model UserKanjiProgress {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  kanjiId    String    @map("kanji_id") @db.Uuid
+  status     String    @default("new")
+  masteredAt DateTime? @map("mastered_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kanji      Kanji     @relation(fields: [kanjiId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kanjiId])
+  @@index([userId, status])
+  @@map("user_kanji_progress")
+}
+
+model StudySession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  jlptLevel    Int       @map("jlpt_level")
+  mode         String
+  totalCards   Int       @map("total_cards")
+  knownCount   Int       @default(0) @map("known_count")
+  unknownCount Int       @default(0) @map("unknown_count")
+  startedAt    DateTime  @default(now()) @map("started_at")
+  completedAt  DateTime? @map("completed_at")
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, completedAt])
+  @@map("study_sessions")
+}
